@@ -1,5 +1,8 @@
+
 package com.david.restaurantapi.exception;
 
+import com.david.restaurantapi.auth.FirebaseAuthService.FirebaseLinkConflictException;
+import com.david.restaurantapi.auth.FirebaseAuthService.FirebaseUnavailableException;
 import com.david.restaurantapi.auth.FirebaseTokenVerifier.TokenRejectedException;
 import com.david.restaurantapi.dto.ErrorResponse;
 import jakarta.persistence.EntityNotFoundException;
@@ -45,7 +48,8 @@ public class GlobalExceptionHandler {
     private static final String CONFLICT_MESSAGE = "La operación entra en conflicto con datos existentes";
     private static final String METHOD_NOT_ALLOWED_MESSAGE = "Método HTTP no soportado para este recurso";
     private static final String UNSUPPORTED_MEDIA_TYPE_MESSAGE = "Tipo de contenido no soportado";
-    private static final String AUTHENTICATION_INFRASTRUCTURE_MESSAGE = "No fue posible completar la autenticación por un problema interno";
+    private static final String AUTHENTICATION_INFRASTRUCTURE_MESSAGE =
+            "No fue posible completar la autenticación por un problema interno";
 
     /**
      * Maneja errores de validación de argumentos en DTOs (@Valid).
@@ -54,11 +58,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleValidationExceptions(
             MethodArgumentNotValidException ex, HttpServletRequest request) {
 
-        List<ErrorResponse.ValidationErrorDetail> details = ex.getBindingResult().getFieldErrors().stream()
-                .map(error -> new ErrorResponse.ValidationErrorDetail(error.getField(), error.getDefaultMessage()))
-                .collect(Collectors.toList());
+        List<ErrorResponse.ValidationErrorDetail> details =
+                ex.getBindingResult().getFieldErrors().stream()
+                        .map(error -> new ErrorResponse.ValidationErrorDetail(
+                                error.getField(), error.getDefaultMessage()))
+                        .collect(Collectors.toList());
 
-        return build(HttpStatus.BAD_REQUEST, "Error de validación en los campos enviados", request, details);
+        return build(HttpStatus.BAD_REQUEST,
+                "Error de validación en los campos enviados", request, details);
     }
 
     /**
@@ -68,7 +75,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleHttpMessageNotReadable(
             HttpMessageNotReadableException ex, HttpServletRequest request) {
 
-        return build(HttpStatus.BAD_REQUEST, "Cuerpo de solicitud malformado o JSON inválido", request);
+        return build(HttpStatus.BAD_REQUEST,
+                "Cuerpo de solicitud malformado o JSON inválido", request);
     }
 
     /**
@@ -78,7 +86,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleMediaTypeNotSupported(
             HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
 
-        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, UNSUPPORTED_MEDIA_TYPE_MESSAGE, request);
+        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                UNSUPPORTED_MEDIA_TYPE_MESSAGE, request);
     }
 
     /**
@@ -108,7 +117,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleResourceNotFound(
             ResourceNotFoundException ex, HttpServletRequest request) {
 
-        return build(HttpStatus.NOT_FOUND, messageOrDefault(ex, NOT_FOUND_MESSAGE), request);
+        return build(HttpStatus.NOT_FOUND,
+                messageOrDefault(ex, NOT_FOUND_MESSAGE), request);
     }
 
     /**
@@ -132,66 +142,124 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Maneja fallos de infraestructura de autenticación (por ejemplo, base de
-     * datos no disponible). No son errores de credenciales del usuario, por lo
-     * que no deben responder 401.
+     * Maneja fallos de infraestructura de autenticación.
+     * No son errores de credenciales del usuario.
      */
-    @ExceptionHandler({ AuthenticationServiceException.class, ProviderNotFoundException.class })
+    @ExceptionHandler({AuthenticationServiceException.class, ProviderNotFoundException.class})
     public ResponseEntity<ErrorResponse> handleAuthenticationInfrastructure(
             AuthenticationException ex, HttpServletRequest request) {
 
         log.error("Fallo de infraestructura de autenticación en la ruta {}",
                 request.getRequestURI(), ex);
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, AUTHENTICATION_INFRASTRUCTURE_MESSAGE, request);
+
+        return build(HttpStatus.INTERNAL_SERVER_ERROR,
+                AUTHENTICATION_INFRASTRUCTURE_MESSAGE, request);
     }
 
     /**
-     * Maneja fallos de autenticación (credenciales inválidas o usuario no
-     * encontrado).
+     * Maneja fallos de autenticación (credenciales inválidas o usuario no encontrado).
      */
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthenticationException(
             AuthenticationException ex, HttpServletRequest request) {
 
-        ErrorResponse errorResponse = new ErrorResponse(
-                HttpStatus.UNAUTHORIZED.value(),
-                HttpStatus.UNAUTHORIZED.getReasonPhrase(),
-                "Credenciales de acceso inválidas",
-                request.getRequestURI());
-
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResponse);
+        return build(HttpStatus.UNAUTHORIZED, UNAUTHORIZED_MESSAGE, request);
     }
 
     /**
-     * Maneja rechazos de tokens de Firebase según el motivo.
+     * Maneja denegaciones de acceso producidas por reglas de autorización.
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDeniedException(
+            AccessDeniedException ex, HttpServletRequest request) {
+
+        return build(HttpStatus.FORBIDDEN, FORBIDDEN_MESSAGE, request);
+    }
+
+    /**
+     * Maneja rechazos de ID Tokens de Firebase.
      */
     @ExceptionHandler(TokenRejectedException.class)
-    public ResponseEntity<ErrorResponse> handleFirebaseTokenRejected(
+    public ResponseEntity<ErrorResponse> handleTokenRejectedException(
             TokenRejectedException ex, HttpServletRequest request) {
 
         HttpStatus status = switch (ex.getReason()) {
-            case EMAIL_NOT_VERIFIED, DOMAIN_NOT_ALLOWED -> HttpStatus.FORBIDDEN;
             case INVALID_TOKEN -> HttpStatus.UNAUTHORIZED;
+            case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+            case DOMAIN_NOT_ALLOWED, EMAIL_NOT_VERIFIED -> HttpStatus.FORBIDDEN;
         };
 
-        return build(status, messageOrDefault(ex, "Token de Firebase rechazado"), request);
+        return build(status, ex.getMessage(), request);
+    }
+
+    /**
+     * Maneja la integración Firebase deshabilitada o no disponible.
+     */
+    @ExceptionHandler(FirebaseUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleFirebaseUnavailable(
+            FirebaseUnavailableException ex, HttpServletRequest request) {
+
+        return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request);
+    }
+
+    /**
+     * Maneja cuentas locales ya vinculadas a otra identidad de Firebase.
+     */
+    @ExceptionHandler(FirebaseLinkConflictException.class)
+    public ResponseEntity<ErrorResponse> handleFirebaseLinkConflict(
+            FirebaseLinkConflictException ex, HttpServletRequest request) {
+
+        return build(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
+    /**
+     * Maneja violaciones de integridad de datos.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(
+            DataIntegrityViolationException ex, HttpServletRequest request) {
+
+        log.warn("Conflicto de integridad de datos en la ruta {}",
+                request.getRequestURI(), ex);
+
+        return build(HttpStatus.CONFLICT, CONFLICT_MESSAGE, request);
+    }
+
+    /**
+     * Maneja el uso de un método HTTP no soportado por el recurso.
+     */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethodNotSupported(
+            HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
+
+        HttpHeaders headers = new HttpHeaders();
+        Set<HttpMethod> supportedMethods = ex.getSupportedHttpMethods();
+
+        if (supportedMethods != null && !supportedMethods.isEmpty()) {
+            headers.setAllow(supportedMethods);
+        }
+
+        return build(HttpStatus.METHOD_NOT_ALLOWED,
+                METHOD_NOT_ALLOWED_MESSAGE, request, headers);
     }
 
     /**
      * Manejador de respaldo para cualquier excepción no controlada.
-     * Registra el error internamente con logger pero no expone stack traces al
-     * cliente.
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleAllUncaughtException(
             Exception ex, HttpServletRequest request) {
 
-        log.error("Excepción no controlada en la ruta {}: ", request.getRequestURI(), ex);
+        log.error("Excepción no controlada en la ruta {}: ",
+                request.getRequestURI(), ex);
 
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Ha ocurrido un error interno en el servidor", request);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR,
+                "Ha ocurrido un error interno en el servidor", request);
     }
 
-    private ResponseEntity<ErrorResponse> build(HttpStatus status, String message, HttpServletRequest request) {
+    private ResponseEntity<ErrorResponse> build(
+            HttpStatus status, String message, HttpServletRequest request) {
+
         ErrorResponse errorResponse = new ErrorResponse(
                 status.value(),
                 status.getReasonPhrase(),
@@ -201,10 +269,12 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(status).body(errorResponse);
     }
 
-    private ResponseEntity<ErrorResponse> build(HttpStatus status,
+    private ResponseEntity<ErrorResponse> build(
+            HttpStatus status,
             String message,
             HttpServletRequest request,
             HttpHeaders headers) {
+
         ErrorResponse errorResponse = new ErrorResponse(
                 status.value(),
                 status.getReasonPhrase(),
@@ -214,10 +284,12 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(status).headers(headers).body(errorResponse);
     }
 
-    private ResponseEntity<ErrorResponse> build(HttpStatus status,
+    private ResponseEntity<ErrorResponse> build(
+            HttpStatus status,
             String message,
             HttpServletRequest request,
             List<ErrorResponse.ValidationErrorDetail> details) {
+
         ErrorResponse errorResponse = new ErrorResponse(
                 status.value(),
                 status.getReasonPhrase(),

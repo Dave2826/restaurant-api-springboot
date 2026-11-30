@@ -64,6 +64,11 @@ public class Platillo {
     @Column(nullable = false)
     private Boolean disponible;
 
+    /** URL de la imagen del platillo. */
+    @Schema(example = "https://example.com/images/hamburguesa.jpg")
+    @Column(length = 500)
+    private String imageUrl;
+
     // ----------------------------------------------------
     // Relaciones
     // ----------------------------------------------------
@@ -132,6 +137,14 @@ public class Platillo {
 
     public void setDisponible(Boolean disponible) {
         this.disponible = disponible;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 
     @JsonIgnore

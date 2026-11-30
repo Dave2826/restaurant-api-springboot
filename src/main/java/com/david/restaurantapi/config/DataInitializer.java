@@ -12,7 +12,11 @@ import com.david.restaurantapi.repository.PlatilloRepository;
 import com.david.restaurantapi.repository.UsuarioRepository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -97,27 +101,69 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void initializePlatillos() {
-        if (platilloRepository.count() > 0) {
-            return;
+        // Verificar qué platillos ya existen (idempotente)
+        Set<String> nombresExistentes = new HashSet<>();
+        for (Platillo p : platilloRepository.findAll()) {
+            nombresExistentes.add(p.getNombre());
         }
 
-        platilloRepository.saveAll(List.of(
-            createPlatillo("Hamburguesa Clásica", "Carne de res con queso, lechuga y tomate.", "180.00", "Hamburguesas", true),
-            createPlatillo("Hamburguesa BBQ", "Carne premium con salsa BBQ, aros de cebolla y queso derretido.", "220.00", "Hamburguesas", true),
-            createPlatillo("Hamburguesa Vegetariana", "Falafel, lechuga, tomate y aderezo de yogur.", "160.00", "Hamburguesas", true),
-            createPlatillo("Pizza Pepperoni", "Pizza con pepperoni y queso mozzarella.", "240.00", "Pizzas", true),
-            createPlatillo("Pizza Margarita", "Pizza clásica con albahaca fresca, mozzarella y salsa de tomate.", "220.00", "Pizzas", true),
-            createPlatillo("Pizza Hawaiana", "Pizza con jamón, piña y queso mozzarella.", "250.00", "Pizzas", true),
-            createPlatillo("Tacos al Pastor", "Tres tacos al pastor con piña, cebolla y cilantro.", "120.00", "Tacos", true),
-            createPlatillo("Tacos de Carnitas", "Tres tacos de carnitas con cebolla, cilantro y salsa verde.", "130.00", "Tacos", true),
-            createPlatillo("Tacos de Pollo", "Tres tacos de pollo con cebolla, cilantro y salsa roja.", "110.00", "Tacos", true),
-            createPlatillo("Ensalada César", "Lechuga romana, pollo, crutones, parmesano y aderezo César.", "150.00", "Ensaladas", true),
-            createPlatillo("Ensalada Griega", "Lechuga, tomate, pepino, aceitunas, queso feta y vinagreta.", "140.00", "Ensaladas", true),
-            createPlatillo("Refresco", "Bebida gaseosa de 600 ml.", "35.00", "Bebidas", true),
-            createPlatillo("Agua Natural", "Agua purificada de 600 ml.", "20.00", "Bebidas", true),
-            createPlatillo("Pastel de Chocolate", "Rebanada de pastel de chocolate con cobertura.", "90.00", "Postres", true),
-            createPlatillo("Flan Napolitano", "Flan cremoso con caramelo.", "75.00", "Postres", true)
-        ));
+        // Si aún no hay platillos, insertar la base completa
+        if (nombresExistentes.isEmpty()) {
+            platilloRepository.saveAll(List.of(
+                createPlatillo("Hamburguesa Clásica", "Carne de res con queso, lechuga y tomate.", "180.00", "Hamburguesas", true),
+                createPlatillo("Hamburguesa BBQ", "Carne premium con salsa BBQ, aros de cebolla y queso derretido.", "220.00", "Hamburguesas", true),
+                createPlatillo("Hamburguesa Vegetariana", "Falafel, lechuga, tomate y aderezo de yogur.", "160.00", "Hamburguesas", true),
+                createPlatillo("Pizza Pepperoni", "Pizza con pepperoni y queso mozzarella.", "240.00", "Pizzas", true),
+                createPlatillo("Pizza Margarita", "Pizza clásica con albahaca fresca, mozzarella y salsa de tomate.", "220.00", "Pizzas", true),
+                createPlatillo("Pizza Hawaiana", "Pizza con jamón, piña y queso mozzarella.", "250.00", "Pizzas", true),
+                createPlatillo("Tacos al Pastor", "Tres tacos al pastor con piña, cebolla y cilantro.", "120.00", "Tacos", true),
+                createPlatillo("Tacos de Carnitas", "Tres tacos de carnitas con cebolla, cilantro y salsa verde.", "130.00", "Tacos", true),
+                createPlatillo("Tacos de Pollo", "Tres tacos de pollo con cebolla, cilantro y salsa roja.", "110.00", "Tacos", true),
+                createPlatillo("Ensalada César", "Lechuga romana, pollo, crutones, parmesano y aderezo César.", "150.00", "Ensaladas", true),
+                createPlatillo("Ensalada Griega", "Lechuga, tomate, pepino, aceitunas, queso feta y vinagreta.", "140.00", "Ensaladas", true),
+                createPlatillo("Refresco", "Bebida gaseosa de 600 ml.", "35.00", "Bebidas", true),
+                createPlatillo("Agua Natural", "Agua purificada de 600 ml.", "20.00", "Bebidas", true),
+                createPlatillo("Pastel de Chocolate", "Rebanada de pastel de chocolate con cobertura.", "90.00", "Postres", true),
+                createPlatillo("Flan Napolitano", "Flan cremoso con caramelo.", "75.00", "Postres", true)
+            ));
+        } else {
+            // Ya hay platillos: insertar solo los nuevos de prueba que no existan
+            List<Platillo> nuevos = new ArrayList<>();
+            String[] nombresNuevos = {
+                "Hamburguesa BBQ Agotada", "Pizza Pepperoni Agotada", "Alitas Buffalo",
+                "Nachos Especiales", "Burrito de Pollo", "Tacos al Pastor Agotados",
+                "Pasta Alfredo", "Hot Dog Especial"
+            };
+            String[] descripcionesNuevas = {
+                "Hamburguesa con salsa BBQ del día anterior.",
+                "Pizza pepperoni terminada.",
+                "Alitas de pollo con salsa buffalo picante.",
+                "Nachos con queso derretido y jalapeños.",
+                "Burrito con pollo desmenuzado y guacamole.",
+                "Tacos al pastor sin disponibilidad.",
+                "Pasta con salsa Alfredo cremosa.",
+                "Hot dog con todo y chile."
+            };
+            String[] preciosNuevos = {"180.00", "240.00", "150.00", "130.00", "140.00", "120.00", "160.00", "80.00"};
+            String[] categoriasNuevas = {"Hamburguesas", "Pizzas", "Alitas", "Nachos", "Burritos", "Tacos", "Pasta", "Perros calientes"};
+            boolean[] disponiblesNuevos = {false, false, false, false, false, false, false, false};
+
+            for (int i = 0; i < nombresNuevos.length; i++) {
+                if (!nombresExistentes.contains(nombresNuevos[i])) {
+                    nuevos.add(createPlatillo(
+                        nombresNuevos[i],
+                        descripcionesNuevas[i],
+                        preciosNuevos[i],
+                        categoriasNuevas[i],
+                        disponiblesNuevos[i]
+                    ));
+                }
+            }
+
+            if (!nuevos.isEmpty()) {
+                platilloRepository.saveAll(nuevos);
+            }
+        }
     }
 
     private Platillo createPlatillo(String nombre, String descripcion, String precio, String categoria, boolean disponible) {

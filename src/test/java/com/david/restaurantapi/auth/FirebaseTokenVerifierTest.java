@@ -12,6 +12,8 @@ import static org.mockito.Mockito.when;
 import com.david.restaurantapi.auth.FirebaseTokenVerifier.FirebaseIdentity;
 import com.david.restaurantapi.auth.FirebaseTokenVerifier.Reason;
 import com.david.restaurantapi.auth.FirebaseTokenVerifier.TokenRejectedException;
+import com.google.firebase.ErrorCode;
+import com.google.firebase.auth.AuthErrorCode;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.FirebaseToken;
@@ -128,10 +130,92 @@ class FirebaseTokenVerifierTest {
     }
 
     @Test
-    @DisplayName("rechaza el token cuando Firebase Auth lanza una excepcion")
+    @DisplayName("rechaza el token cuando Firebase Auth lanza una excepcion de token")
     void rejectsTokenWhenFirebaseRejectsIt() throws Exception {
+        FirebaseAuthException invalid = new FirebaseAuthException(
+                ErrorCode.INVALID_ARGUMENT, "invalid token", null, null, null);
         when(firebaseAuth.verifyIdToken(anyString(), anyBoolean()))
-                .thenThrow(mock(FirebaseAuthException.class));
+                .thenThrow(invalid);
+
+        TokenRejectedException exception = rejection(TOKEN);
+
+        assertThat(exception.getReason()).isEqualTo(Reason.INVALID_TOKEN);
+    }
+
+    @Test
+    @DisplayName("rechaza un token revocado como inválido")
+    void rejectsRevokedTokenAsInvalid() throws Exception {
+        FirebaseAuthException revoked = new FirebaseAuthException(
+                ErrorCode.INVALID_ARGUMENT, "revoked", null, null,
+                AuthErrorCode.REVOKED_ID_TOKEN);
+        when(firebaseAuth.verifyIdToken(anyString(), anyBoolean()))
+                .thenThrow(revoked);
+
+        TokenRejectedException exception = rejection(TOKEN);
+
+        assertThat(exception.getReason()).isEqualTo(Reason.INVALID_TOKEN);
+    }
+
+    @Test
+    @DisplayName("rechaza un token expirado como inválido")
+    void rejectsExpiredTokenAsInvalid() throws Exception {
+        FirebaseAuthException expired = new FirebaseAuthException(
+                ErrorCode.INVALID_ARGUMENT, "expired", null, null,
+                AuthErrorCode.EXPIRED_ID_TOKEN);
+        when(firebaseAuth.verifyIdToken(anyString(), anyBoolean()))
+                .thenThrow(expired);
+
+        TokenRejectedException exception = rejection(TOKEN);
+
+        assertThat(exception.getReason()).isEqualTo(Reason.INVALID_TOKEN);
+    }
+
+    @Test
+    @DisplayName("clasifica UNAVAILABLE como infraestructura")
+    void classifiesUnavailableAsInfrastructure() throws Exception {
+        FirebaseAuthException unavailable = new FirebaseAuthException(
+                ErrorCode.UNAVAILABLE, "unavailable", null, null, null);
+        when(firebaseAuth.verifyIdToken(anyString(), anyBoolean()))
+                .thenThrow(unavailable);
+
+        TokenRejectedException exception = rejection(TOKEN);
+
+        assertThat(exception.getReason()).isEqualTo(Reason.UNAVAILABLE);
+    }
+
+    @Test
+    @DisplayName("clasifica DEADLINE_EXCEEDED como infraestructura")
+    void classifiesDeadlineExceededAsInfrastructure() throws Exception {
+        FirebaseAuthException timeout = new FirebaseAuthException(
+                ErrorCode.DEADLINE_EXCEEDED, "timeout", null, null, null);
+        when(firebaseAuth.verifyIdToken(anyString(), anyBoolean()))
+                .thenThrow(timeout);
+
+        TokenRejectedException exception = rejection(TOKEN);
+
+        assertThat(exception.getReason()).isEqualTo(Reason.UNAVAILABLE);
+    }
+
+    @Test
+    @DisplayName("clasifica INTERNAL como infraestructura")
+    void classifiesInternalAsInfrastructure() throws Exception {
+        FirebaseAuthException internal = new FirebaseAuthException(
+                ErrorCode.INTERNAL, "internal", null, null, null);
+        when(firebaseAuth.verifyIdToken(anyString(), anyBoolean()))
+                .thenThrow(internal);
+
+        TokenRejectedException exception = rejection(TOKEN);
+
+        assertThat(exception.getReason()).isEqualTo(Reason.UNAVAILABLE);
+    }
+
+    @Test
+    @DisplayName("no clasifica UNKNOWN como infraestructura de forma indiscriminada")
+    void doesNotClassifyUnknownAsInfrastructure() throws Exception {
+        FirebaseAuthException unknown = new FirebaseAuthException(
+                ErrorCode.UNKNOWN, "unknown", null, null, null);
+        when(firebaseAuth.verifyIdToken(anyString(), anyBoolean()))
+                .thenThrow(unknown);
 
         TokenRejectedException exception = rejection(TOKEN);
 

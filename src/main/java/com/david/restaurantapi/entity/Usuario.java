@@ -40,6 +40,10 @@ public class Usuario {
     @Column(nullable = false, length = 20)
     private String role;
 
+    /** Identificador estable del usuario en Firebase Authentication. */
+    @Column(name = "firebase_uid", unique = true, length = 128)
+    private String firebaseUid;
+
     // ----------------------------------------------------
     // Constructores
     // ----------------------------------------------------
@@ -82,5 +86,13 @@ public class Usuario {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public String getFirebaseUid() {
+        return firebaseUid;
+    }
+
+    public void setFirebaseUid(String firebaseUid) {
+        this.firebaseUid = firebaseUid;
     }
 }

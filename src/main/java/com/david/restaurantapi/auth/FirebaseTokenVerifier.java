@@ -1,5 +1,6 @@
 package com.david.restaurantapi.auth;
 
+import com.google.firebase.ErrorCode;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.FirebaseToken;
@@ -58,8 +59,16 @@ public class FirebaseTokenVerifier {
             // checkRevoked = true: rechaza ademas los tokens revocados, no solo
             // los expirados o mal firmados.
             token = firebaseAuth.verifyIdToken(idToken, true);
-        } catch (FirebaseAuthException | IllegalArgumentException exception) {
-            // No se propaga el detalle ni se registra el token en logs.
+        } catch (FirebaseAuthException exception) {
+            // Solo códigos de infraestructura verificables se consideran 503.
+            // El resto de errores de Firebase Auth se tratan como token inválido.
+            if (isInfrastructureFailure(exception)) {
+                throw new TokenRejectedException(Reason.UNAVAILABLE,
+                        "Firebase no está disponible en este momento");
+            }
+            throw new TokenRejectedException(Reason.INVALID_TOKEN,
+                    "Token de Firebase invalido");
+        } catch (IllegalArgumentException exception) {
             throw new TokenRejectedException(Reason.INVALID_TOKEN,
                     "Token de Firebase invalido");
         }
@@ -78,6 +87,13 @@ public class FirebaseTokenVerifier {
         }
 
         return new FirebaseIdentity(token.getUid(), email, emailVerified);
+    }
+
+    private static boolean isInfrastructureFailure(FirebaseAuthException exception) {
+        ErrorCode code = exception.getErrorCode();
+        return code == ErrorCode.UNAVAILABLE
+                || code == ErrorCode.DEADLINE_EXCEEDED
+                || code == ErrorCode.INTERNAL;
     }
 
     private boolean belongsToAllowedDomain(String email) {
@@ -110,7 +126,8 @@ public class FirebaseTokenVerifier {
     public enum Reason {
         INVALID_TOKEN,
         DOMAIN_NOT_ALLOWED,
-        EMAIL_NOT_VERIFIED
+        EMAIL_NOT_VERIFIED,
+        UNAVAILABLE
     }
 
     /**

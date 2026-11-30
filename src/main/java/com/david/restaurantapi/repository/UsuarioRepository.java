@@ -15,4 +15,6 @@ public interface UsuarioRepository extends CrudRepository<Usuario, Integer> {
 
     // Optional / Query Method
     Optional<Usuario> findByUsername(String username);
+
+    Optional<Usuario> findByFirebaseUid(String firebaseUid);
 }

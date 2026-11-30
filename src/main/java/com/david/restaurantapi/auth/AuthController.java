@@ -20,16 +20,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/auth")
 @Tag(name = "Autenticación", description = "Operaciones de autenticación y generación de tokens JWT")
-// REST Endpoint
 public class AuthController {
 
-    // Dependency Injection
     private final AuthService authService;
-    private final FirebaseLoginService firebaseLoginService;
+    private final FirebaseAuthService firebaseAuthService;
 
-    public AuthController(AuthService authService, FirebaseLoginService firebaseLoginService) {
+    public AuthController(AuthService authService, FirebaseAuthService firebaseAuthService) {
         this.authService = authService;
-        this.firebaseLoginService = firebaseLoginService;
+        this.firebaseAuthService = firebaseAuthService;
     }
 
     /**
@@ -43,7 +41,6 @@ public class AuthController {
         @ApiResponse(responseCode = "200", description = "Autenticación exitosa, token JWT generado"),
         @ApiResponse(responseCode = "401", description = "Credenciales inválidas")
     })
-    // HTTP POST
     @PostMapping("/login")
     public ResponseEntity<Map<String, String>> login(@RequestBody LoginRequest request) {
         Map<String, String> response = authService.login(request);
@@ -51,25 +48,23 @@ public class AuthController {
     }
 
     /**
-     * Inicia sesion con Firebase Authentication y devuelve el JWT del backend.
+     * Inicia sesión con un ID Token de Firebase y devuelve el JWT de ADA.
      *
-     * @param request ID Token emitido por Firebase en el cliente
-     * @return token JWT propio, con la misma forma que {@code /auth/login}
+     * @param request ID Token emitido por Firebase Authentication
+     * @return token JWT de la sesión ADA
      */
     @Operation(
             summary = "Iniciar sesión con Firebase",
-            description = "Verifica el ID Token de Firebase, aprovisiona al usuario en el backend "
-                    + "si es su primer acceso y genera un token JWT propio para acceder a la API.")
+            description = "Verifica un ID Token de Firebase, aprovisiona al usuario si es necesario y genera un token JWT de ADA.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Autenticación exitosa, token JWT generado"),
-        @ApiResponse(responseCode = "401", description = "ID Token inválido o expirado"),
-        @ApiResponse(responseCode = "403", description = "Dominio no institucional o correo sin verificar"),
-        @ApiResponse(responseCode = "503", description = "Integración con Firebase no habilitada")
+        @ApiResponse(responseCode = "401", description = "ID Token inválido, expirado o revocado"),
+        @ApiResponse(responseCode = "403", description = "Dominio o correo no permitido, o cuenta ya vinculada"),
+        @ApiResponse(responseCode = "503", description = "Integración con Firebase no disponible")
     })
     @PostMapping("/firebase")
-    public ResponseEntity<Map<String, String>> loginWithFirebase(
-            @RequestBody FirebaseLoginRequest request) {
-        Map<String, String> response = firebaseLoginService.login(request);
-        return ResponseEntity.ok(response);
+    public ResponseEntity<Map<String, String>> firebaseLogin(@RequestBody FirebaseLoginRequest request) {
+        String token = firebaseAuthService.loginWithFirebase(request.getIdToken());
+        return ResponseEntity.ok(Map.of("token", token));
     }
 }

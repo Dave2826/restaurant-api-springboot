@@ -12,16 +12,23 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Controlador encargado de administrar
@@ -126,5 +133,116 @@ public class PlatilloController {
                 .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
         platilloService.deleteById(id);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Sube una imagen para un platillo existente.
+     *
+     * @param id identificador del platillo
+     * @param file archivo de imagen multipart
+     * @return platillo actualizado con la nueva imageUrl
+     */
+    @Operation(summary = "Subir imagen de un platillo", description = "Sube una imagen y la asocia al platillo especificado. La imagen se guarda en el servidor y se retorna la URL.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Imagen subida correctamente",
+                     content = @Content(mediaType = "application/json",
+                                        schema = @Schema(implementation = Platillo.class))),
+        @ApiResponse(responseCode = "400", description = "Archivo inválido o tipo no compatible"),
+        @ApiResponse(responseCode = "401", description = "Token inválido o sesión expirada"),
+        @ApiResponse(responseCode = "404", description = "Platillo no encontrado"),
+    })
+    @PostMapping("/{id}/imagen")
+    public ResponseEntity<Platillo> uploadImage(@Parameter(example = "3") @PathVariable Integer id,
+                                                @RequestParam("file") MultipartFile file) {
+        try {
+            Platillo platillo = platilloService.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
+
+            if (file.isEmpty()) {
+                return ResponseEntity.badRequest().build();
+            }
+
+            // Guardar archivo en el sistema de archivos local
+            String uploadDir = "uploads/platillos";
+            Path uploadPath = Paths.get(uploadDir);
+            if (!Files.exists(uploadPath)) {
+                Files.createDirectories(uploadPath);
+            }
+            String filename = System.currentTimeMillis() + "_" + file.getOriginalFilename();
+            Path filePath = uploadPath.resolve(filename);
+            Files.write(filePath, file.getBytes());
+
+            // Construir URL pública de la imagen
+            String imageUrl = "/images/platillos/" + filename;
+            platillo.setImageUrl(imageUrl);
+
+            Platillo updated = platilloService.save(platillo);
+            return ResponseEntity.ok(updated);
+        } catch (IOException e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    /**
+     * Elimina la imagen de un platillo.
+     *
+     * @param id identificador del platillo
+     * @return respuesta vacía 204 si éxito, 404 si no existe
+     */
+    @Operation(summary = "Eliminar imagen de un platillo", description = "Elimina la imagen asociada al platillo y limpia la URL.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Imagen eliminada correctamente"),
+        @ApiResponse(responseCode = "404", description = "Platillo no encontrado"),
+    })
+    @DeleteMapping("/{id}/imagen")
+    public ResponseEntity<Void> deleteImage(@Parameter(example = "3") @PathVariable Integer id) {
+        try {
+            Platillo platillo = platilloService.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
+
+            platillo.setImageUrl(null);
+            platilloService.save(platillo);
+            return ResponseEntity.noContent().build();
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    /**
+     * Actualiza un platillo existente.
+     *
+     * @param id identificador del platillo
+     * @param platillo datos actualizados del platillo
+     * @return platillo actualizado
+     */
+    @Operation(summary = "Actualizar platillo", description = "Actualiza los datos de un platillo existente incluyendo posible cambio de imagen.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Platillo actualizado correctamente"),
+        @ApiResponse(responseCode = "400", description = "Datos inválidos"),
+        @ApiResponse(responseCode = "401", description = "Token inválido o sesión expirada"),
+        @ApiResponse(responseCode = "404", description = "Platillo no encontrado"),
+    })
+    @PutMapping("/{id}")
+    public ResponseEntity<Platillo> updatePlatillo(@Parameter(example = "3") @PathVariable Integer id,
+                                                   @RequestBody Platillo platilloDetails) {
+        try {
+            Platillo platillo = platilloService.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
+
+            platillo.setNombre(platilloDetails.getNombre());
+            platillo.setDescripcion(platilloDetails.getDescripcion());
+            platillo.setPrecio(platilloDetails.getPrecio());
+            platillo.setCategoria(platilloDetails.getCategoria());
+            platillo.setDisponible(platilloDetails.getDisponible());
+            // Solo actualizar imageUrl si viene distinto de null
+            if (platilloDetails.getImageUrl() != null) {
+                platillo.setImageUrl(platilloDetails.getImageUrl());
+            }
+
+            Platillo updated = platilloService.save(platillo);
+            return ResponseEntity.ok(updated);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().build();
+        }
     }
 }

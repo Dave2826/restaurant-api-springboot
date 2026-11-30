@@ -64,6 +64,9 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/auth/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
+                // Imagenes de platillos: se sirven como recurso estatico y
+                // Image.network de Flutter no envia el header Authorization.
+                .requestMatchers("/images/**").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().authenticated())
             .authenticationProvider(authenticationProvider())
