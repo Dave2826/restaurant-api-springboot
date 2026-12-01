@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -152,5 +153,94 @@ class PlatilloControllerImageTest {
         ArgumentCaptor<Platillo> captor = ArgumentCaptor.forClass(Platillo.class);
         verify(platilloService).save(captor.capture());
         assertThat(captor.getValue().getImageUrl()).isNull();
+    }
+
+    @Test
+    @DisplayName("eliminar la imagen borra el archivo cuando ya no esta referenciado")
+    void deleteImageDeletesUnreferencedFile() throws Exception {
+        Path archivo = tempDir.resolve("anterior.png");
+        Files.write(archivo, pngBytes());
+
+        Platillo platillo = platillo();
+        platillo.setImageUrl("/images/platillos/anterior.png");
+        when(platilloService.findById(1)).thenReturn(Optional.of(platillo));
+        when(platilloService.save(any(Platillo.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(platilloService.countByImageUrl("/images/platillos/anterior.png")).thenReturn(0L);
+
+        mockMvc.perform(delete("/api/platillos/1/imagen"))
+                .andExpect(status().isNoContent());
+
+        assertThat(Files.exists(archivo)).isFalse();
+    }
+
+    @Test
+    @DisplayName("eliminar la imagen conserva el archivo si otro platillo lo referencia")
+    void deleteImageKeepsSharedFile() throws Exception {
+        Path archivo = tempDir.resolve("compartida.png");
+        Files.write(archivo, pngBytes());
+
+        Platillo platillo = platillo();
+        platillo.setImageUrl("/images/platillos/compartida.png");
+        when(platilloService.findById(1)).thenReturn(Optional.of(platillo));
+        when(platilloService.save(any(Platillo.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(platilloService.countByImageUrl("/images/platillos/compartida.png")).thenReturn(1L);
+
+        mockMvc.perform(delete("/api/platillos/1/imagen"))
+                .andExpect(status().isNoContent());
+
+        assertThat(Files.exists(archivo)).isTrue();
+    }
+
+    @Test
+    @DisplayName("eliminar el platillo borra el archivo cuando ya no esta referenciado")
+    void deletePlatilloDeletesUnreferencedFile() throws Exception {
+        Path archivo = tempDir.resolve("platillo.png");
+        Files.write(archivo, pngBytes());
+
+        Platillo platillo = platillo();
+        platillo.setImageUrl("/images/platillos/platillo.png");
+        when(platilloService.findById(1)).thenReturn(Optional.of(platillo));
+        when(platilloService.countByImageUrl("/images/platillos/platillo.png")).thenReturn(0L);
+
+        mockMvc.perform(delete("/api/platillos/1"))
+                .andExpect(status().isNoContent());
+
+        verify(platilloService).deleteById(1);
+        assertThat(Files.exists(archivo)).isFalse();
+    }
+
+    @Test
+    @DisplayName("reemplazar la imagen borra el archivo anterior si deja de estar referenciado")
+    void replacingImageDeletesPreviousFile() throws Exception {
+        Path anterior = tempDir.resolve("anterior.png");
+        Files.write(anterior, pngBytes());
+
+        Platillo platillo = platillo();
+        platillo.setImageUrl("/images/platillos/anterior.png");
+        when(platilloService.findById(1)).thenReturn(Optional.of(platillo));
+        when(platilloService.save(any(Platillo.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(platilloService.countByImageUrl("/images/platillos/anterior.png")).thenReturn(0L);
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "nueva.png", "image/png", pngBytes());
+
+        mockMvc.perform(multipart("/api/platillos/1/imagen").file(file))
+                .andExpect(status().isOk());
+
+        assertThat(Files.exists(anterior)).isFalse();
+    }
+
+    @Test
+    @DisplayName("actualizar un platillo inexistente responde 404 en lugar de 400")
+    void updateMissingPlatilloReturnsNotFound() throws Exception {
+        when(platilloService.findById(99)).thenReturn(Optional.empty());
+
+        mockMvc.perform(put("/api/platillos/99")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"X\",\"precio\":10.00,\"disponible\":true}"))
+                .andExpect(status().isNotFound());
     }
 }
