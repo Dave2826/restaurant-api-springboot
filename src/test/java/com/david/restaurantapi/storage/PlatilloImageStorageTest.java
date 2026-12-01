@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.david.restaurantapi.exception.InvalidImageException;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.DisplayName;
@@ -157,5 +158,34 @@ class PlatilloImageStorageTest {
         // No debe lanzar ni tocar rutas fuera del directorio.
         storage.deleteQuietly("/images/platillos/../fuera.txt");
         storage.deleteQuietly("https://ejemplo.com/foto.png");
+    }
+
+    @Test
+    @DisplayName("reconoce solo URLs de imagenes personales validas")
+    void identifiesPersonalImageUrls() {
+        assertThat(PlatilloImageStorage.isPersonalImageUrl("/images/platillos/abc123.png")).isTrue();
+
+        assertThat(PlatilloImageStorage.isPersonalImageUrl(null)).isFalse();
+        assertThat(PlatilloImageStorage.isPersonalImageUrl("")).isFalse();
+        assertThat(PlatilloImageStorage.isPersonalImageUrl(
+                "/images/default/hamburguesas/hamburguesa-clasica.jpg")).isFalse();
+        assertThat(PlatilloImageStorage.isPersonalImageUrl("https://ejemplo.com/foto.png")).isFalse();
+        assertThat(PlatilloImageStorage.isPersonalImageUrl("/images/platillos/../fuera.txt")).isFalse();
+        assertThat(PlatilloImageStorage.isPersonalImageUrl("/images/platillos/a/b.png")).isFalse();
+        assertThat(PlatilloImageStorage.isPersonalImageUrl("/images/platillos/a\\b.png")).isFalse();
+    }
+
+    @Test
+    @DisplayName("no elimina imagenes predeterminadas ni URLs externas")
+    void neverDeletesDefaultOrExternalUrls() throws IOException {
+        PlatilloImageStorage storage = new PlatilloImageStorage(tempDir.toString());
+        Path archivo = tempDir.resolve("hamburguesa-clasica.jpg");
+        Files.write(archivo, jpegBytes());
+
+        assertThat(storage.deleteByPublicUrl(
+                "/images/default/hamburguesas/hamburguesa-clasica.jpg")).isFalse();
+        assertThat(storage.deleteByPublicUrl("https://ejemplo.com/foto.png")).isFalse();
+
+        assertThat(Files.exists(archivo)).isTrue();
     }
 }

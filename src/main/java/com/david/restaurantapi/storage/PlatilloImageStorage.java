@@ -23,6 +23,11 @@ import org.springframework.web.multipart.MultipartFile;
  * HTTP siempre apuntan al mismo lugar sin depender del directorio de trabajo
  * en cada peticion. El directorio se crea al arrancar si no existe.</p>
  *
+ * <p>La ruta se configura con {@code app.uploads.dir}, que se resuelve desde
+ * {@code ADA_UPLOAD_DIR}, luego {@code APP_UPLOADS_DIR} y finalmente el valor
+ * relativo {@code uploads/platillos}. Las rutas relativas dependen del
+ * directorio de trabajo del proceso y se advierte en el log al arrancar.</p>
+ *
  * <p>El tipo real se determina por la firma binaria del archivo, no por el
  * nombre ni por el Content-Type declarado. Esto permite aceptar clientes que
  * envian {@code application/octet-stream} (como el paquete http de Flutter)
@@ -74,6 +79,12 @@ public class PlatilloImageStorage {
         } catch (IOException e) {
             throw new IllegalStateException(
                     "No se pudo crear el directorio de imagenes: " + directory, e);
+        }
+
+        if (!directory.isAbsolute()) {
+            log.warn("La ruta de imagenes es relativa ({}); el almacenamiento depende "
+                    + "del directorio de trabajo. Defina ADA_UPLOAD_DIR con una ruta "
+                    + "absoluta en entornos persistentes.", directory);
         }
 
         log.info("Directorio de imagenes de platillos: {}", directory);
@@ -136,23 +147,37 @@ public class PlatilloImageStorage {
     }
 
     /**
+     * Indica si una URL publica corresponde a una imagen personal almacenada
+     * en disco. Las URLs predeterminadas, externas o con segmentos de ruta no
+     * validos devuelven {@code false}.
+     *
+     * @param publicUrl URL a comprobar
+     * @return {@code true} solo si es una URL personal segura de este almacen
+     */
+    public static boolean isPersonalImageUrl(String publicUrl) {
+        if (publicUrl == null || !publicUrl.startsWith(PUBLIC_URL_PREFIX)) {
+            return false;
+        }
+
+        String filename = publicUrl.substring(PUBLIC_URL_PREFIX.length());
+        return !filename.isBlank()
+                && !filename.contains("/")
+                && !filename.contains("\\")
+                && !filename.contains("..");
+    }
+
+    /**
      * Elimina un archivo solo si pertenece al directorio de imagenes.
      *
      * @param publicUrl URL publica de la imagen
      * @return {@code true} si el archivo existia y se elimino
      */
     public boolean deleteByPublicUrl(String publicUrl) {
-        if (publicUrl == null || !publicUrl.startsWith(PUBLIC_URL_PREFIX)) {
+        if (!isPersonalImageUrl(publicUrl)) {
             return false;
         }
 
         String filename = publicUrl.substring(PUBLIC_URL_PREFIX.length());
-        if (filename.isBlank()
-                || filename.contains("/")
-                || filename.contains("\\")
-                || filename.contains("..")) {
-            return false;
-        }
 
         try {
             return Files.deleteIfExists(directory.resolve(filename));

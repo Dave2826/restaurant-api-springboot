@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -26,6 +28,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -239,8 +242,137 @@ class PlatilloControllerImageTest {
         when(platilloService.findById(99)).thenReturn(Optional.empty());
 
         mockMvc.perform(put("/api/platillos/99")
-                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nombre\":\"X\",\"precio\":10.00,\"disponible\":true}"))
                 .andExpect(status().isNotFound());
+    }
+
+    private static String platilloJson(String imageUrl) {
+        return """
+                {"nombre":"Platillo de prueba","descripcion":"","precio":10.00,
+                 "categoria":"Prueba","disponible":true,"imageUrl":"%s"}
+                """.formatted(imageUrl);
+    }
+
+    @Test
+    @DisplayName("PUT de personal a predeterminada elimina el archivo personal no referenciado")
+    void updateToDefaultImageDeletesPreviousPersonalFile() throws Exception {
+        Path anterior = tempDir.resolve("anterior.png");
+        Files.write(anterior, pngBytes());
+
+        Platillo platillo = platillo();
+        platillo.setImageUrl("/images/platillos/anterior.png");
+        when(platilloService.findById(1)).thenReturn(Optional.of(platillo));
+        when(platilloService.save(any(Platillo.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(platilloService.countByImageUrl("/images/platillos/anterior.png")).thenReturn(0L);
+
+        mockMvc.perform(put("/api/platillos/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
+                        .content(platilloJson(
+                                "/images/default/hamburguesas/hamburguesa-clasica.jpg")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imageUrl")
+                        .value("/images/default/hamburguesas/hamburguesa-clasica.jpg"));
+
+        assertThat(Files.exists(anterior)).isFalse();
+    }
+
+    @Test
+    @DisplayName("PUT de personal a personal elimina el archivo anterior no referenciado")
+    void updateToAnotherPersonalImageDeletesPreviousFile() throws Exception {
+        Path anterior = tempDir.resolve("anterior.png");
+        Files.write(anterior, pngBytes());
+
+        Platillo platillo = platillo();
+        platillo.setImageUrl("/images/platillos/anterior.png");
+        when(platilloService.findById(1)).thenReturn(Optional.of(platillo));
+        when(platilloService.save(any(Platillo.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(platilloService.countByImageUrl("/images/platillos/anterior.png")).thenReturn(0L);
+
+        mockMvc.perform(put("/api/platillos/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
+                        .content(platilloJson("/images/platillos/nueva.png")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imageUrl").value("/images/platillos/nueva.png"));
+
+        assertThat(Files.exists(anterior)).isFalse();
+        assertThat(Files.exists(tempDir.resolve("nueva.png"))).isFalse();
+    }
+
+    @Test
+    @DisplayName("PUT conserva el archivo personal anterior si otro platillo lo referencia")
+    void updateKeepsSharedPreviousPersonalFile() throws Exception {
+        Path compartida = tempDir.resolve("compartida.png");
+        Files.write(compartida, pngBytes());
+
+        Platillo platillo = platillo();
+        platillo.setImageUrl("/images/platillos/compartida.png");
+        when(platilloService.findById(1)).thenReturn(Optional.of(platillo));
+        when(platilloService.save(any(Platillo.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(platilloService.countByImageUrl("/images/platillos/compartida.png")).thenReturn(1L);
+
+        mockMvc.perform(put("/api/platillos/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
+                        .content(platilloJson("/images/default/postres/sundae.jpg")))
+                .andExpect(status().isOk());
+
+        assertThat(Files.exists(compartida)).isTrue();
+        verify(platilloService).countByImageUrl("/images/platillos/compartida.png");
+    }
+
+    @Test
+    @DisplayName("PUT no intenta eliminar una URL predeterminada ni una externa anterior")
+    void updateNeverDeletesDefaultOrExternalPreviousUrl() throws Exception {
+        PlatilloImageStorage spyStorage = spy(imageStorage);
+        MockMvc localMvc = MockMvcBuilders
+                .standaloneSetup(new PlatilloController(platilloService, spyStorage))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+
+        Platillo platillo = platillo();
+        platillo.setImageUrl("/images/default/hamburguesas/hamburguesa-clasica.jpg");
+        when(platilloService.findById(1)).thenReturn(Optional.of(platillo));
+        when(platilloService.save(any(Platillo.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        localMvc.perform(put("/api/platillos/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
+                        .content(platilloJson("https://ejemplo.com/otra.png")))
+                .andExpect(status().isOk());
+
+        verify(spyStorage, never()).deleteByPublicUrl(any());
+        verify(platilloService, never()).countByImageUrl(any());
+    }
+
+    @Test
+    @DisplayName("PUT con URL externa anterior no intenta eliminar archivos")
+    void updateNeverDeletesExternalPreviousUrl() throws Exception {
+        PlatilloImageStorage spyStorage = spy(imageStorage);
+        MockMvc localMvc = MockMvcBuilders
+                .standaloneSetup(new PlatilloController(platilloService, spyStorage))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+
+        Platillo platillo = platillo();
+        platillo.setImageUrl("https://ejemplo.com/foto.png");
+        when(platilloService.findById(1)).thenReturn(Optional.of(platillo));
+        when(platilloService.save(any(Platillo.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        localMvc.perform(put("/api/platillos/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
+                        .content(platilloJson("/images/default/postres/sundae.jpg")))
+                .andExpect(status().isOk());
+
+        verify(spyStorage, never()).deleteByPublicUrl(any());
+        verify(platilloService, never()).countByImageUrl(any());
     }
 }

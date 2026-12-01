@@ -53,14 +53,17 @@ firebase:
   allowed-domain: ${FIREBASE_ALLOWED_DOMAIN:tecdesoftware.edu.mx}
   require-verified-email: ${FIREBASE_REQUIRE_VERIFIED_EMAIL:true}
 
-# Almacenamiento de imagenes de platillos.
+# Almacenamiento de imagenes personales de platillos (camara/galeria).
 # Se resuelve a una ruta absoluta al arrancar y se comparte entre la escritura
 # (PlatilloController) y la lectura HTTP (StaticResourceConfig).
-# APP_UPLOADS_DIR permite fijar una ruta absoluta persistente fuera del
-# directorio de trabajo, por ejemplo: C:/ada/uploads/platillos
+# Orden de resolucion: ADA_UPLOAD_DIR -> APP_UPLOADS_DIR -> uploads/platillos.
+# En produccion debe fijarse una ruta absoluta persistente, por ejemplo:
+#   C:/Dev/ADA_DATA/uploads/platillos  (Windows)
+#   /var/lib/ada/uploads/platillos     (Linux con volumen montado)
+# El valor relativo por defecto es solo para desarrollo local.
 app:
   uploads:
-    dir: ${APP_UPLOADS_DIR:uploads/platillos}
+    dir: ${ADA_UPLOAD_DIR:${APP_UPLOADS_DIR:uploads/platillos}}
   # Aprovisionamiento inicial. El usuario admin solo se crea si
   # APP_ADMIN_PASSWORD esta definida; no existe contrasena por defecto.
   seed:

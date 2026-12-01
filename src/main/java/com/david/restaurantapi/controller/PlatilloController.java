@@ -240,6 +240,8 @@ public class PlatilloController {
         Platillo platillo = platilloService.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
 
+        String previousImageUrl = platillo.getImageUrl();
+
         platillo.setNombre(platilloDetails.getNombre());
         platillo.setDescripcion(platilloDetails.getDescripcion());
         platillo.setPrecio(platilloDetails.getPrecio());
@@ -251,6 +253,16 @@ public class PlatilloController {
         }
 
         Platillo updated = platilloService.save(platillo);
+
+        // Si la referencia cambio, liberar solo una imagen personal que ya no
+        // este referenciada. Las URLs predeterminadas y externas se ignoran.
+        if (previousImageUrl != null
+                && !previousImageUrl.equals(updated.getImageUrl())
+                && PlatilloImageStorage.isPersonalImageUrl(previousImageUrl)
+                && platilloService.countByImageUrl(previousImageUrl) == 0) {
+            imageStorage.deleteByPublicUrl(previousImageUrl);
+        }
+
         return ResponseEntity.ok(updated);
     }
 }

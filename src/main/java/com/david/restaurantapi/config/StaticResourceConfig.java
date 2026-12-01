@@ -17,6 +17,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class StaticResourceConfig implements WebMvcConfigurer {
 
     private static final String IMAGE_URL_PATTERN = "/images/platillos/**";
+    private static final String DEFAULT_IMAGE_URL_PATTERN = "/images/default/**";
+    private static final String DEFAULT_IMAGE_LOCATION = "classpath:/static/images/default/";
 
     private final PlatilloImageStorage imageStorage;
 
@@ -36,5 +38,11 @@ public class StaticResourceConfig implements WebMvcConfigurer {
         registry.addResourceHandler(IMAGE_URL_PATTERN)
                 .addResourceLocations(location)
                 .setCachePeriod(3600);
+
+        // Biblioteca de imagenes predeterminadas incluida en el artefacto.
+        // Son archivos inmutables: se pueden cachear mas tiempo que las subidas.
+        registry.addResourceHandler(DEFAULT_IMAGE_URL_PATTERN)
+                .addResourceLocations(DEFAULT_IMAGE_LOCATION)
+                .setCachePeriod(86400);
     }
 }
