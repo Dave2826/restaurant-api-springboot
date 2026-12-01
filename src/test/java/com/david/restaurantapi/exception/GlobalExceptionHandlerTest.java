@@ -13,6 +13,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 class GlobalExceptionHandlerTest {
 
@@ -107,5 +109,53 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody().getMessage())
                 .isEqualTo("La operación entra en conflicto con datos existentes")
                 .doesNotContain("duplicate key value", "unique constraint");
+    }
+
+    @Test
+    @DisplayName("imagen demasiado grande responde 413")
+    void oversizedImageRespondsPayloadTooLarge() {
+        ResponseEntity<ErrorResponse> response = handler.handleMaxUploadSize(
+                new MaxUploadSizeExceededException(10 * 1024 * 1024), request());
+
+        assertStatus(response, HttpStatus.PAYLOAD_TOO_LARGE);
+        assertThat(response.getBody().getMessage())
+                .contains("tamaño máximo");
+    }
+
+    @Test
+    @DisplayName("solicitud que no es multipart responde 400")
+    void nonMultipartRequestRespondsBadRequest() {
+        ResponseEntity<ErrorResponse> response = handler.handleMissingImagePart(
+                new MultipartException("Current request is not a multipart request"),
+                request());
+
+        assertStatus(response, HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().getMessage())
+                .isEqualTo("Falta el archivo de imagen en la solicitud");
+    }
+
+    @Test
+    @DisplayName("archivo que no es imagen responde 400 con mensaje claro")
+    void invalidImageRespondsBadRequest() {
+        ResponseEntity<ErrorResponse> response = handler.handleInvalidImage(
+                new InvalidImageException("El archivo debe ser una imagen."), request());
+
+        assertStatus(response, HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().getMessage())
+                .isEqualTo("El archivo debe ser una imagen.");
+    }
+
+    @Test
+    @DisplayName("fallo de almacenamiento responde 500 con mensaje del almacenamiento")
+    void storageFailureRespondsInternalServerError() {
+        ResponseEntity<ErrorResponse> response = handler.handleImageStorage(
+                new ImageStorageException("No se pudo guardar la imagen en el servidor.",
+                        new java.io.IOException("disco lleno")),
+                request());
+
+        assertStatus(response, HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(response.getBody().getMessage())
+                .isEqualTo("No se pudo guardar la imagen en el servidor.")
+                .doesNotContain("disco lleno");
     }
 }

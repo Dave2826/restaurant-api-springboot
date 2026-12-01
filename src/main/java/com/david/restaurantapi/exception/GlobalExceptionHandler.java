@@ -25,9 +25,13 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
@@ -50,6 +54,10 @@ public class GlobalExceptionHandler {
     private static final String UNSUPPORTED_MEDIA_TYPE_MESSAGE = "Tipo de contenido no soportado";
     private static final String AUTHENTICATION_INFRASTRUCTURE_MESSAGE =
             "No fue posible completar la autenticación por un problema interno";
+    private static final String IMAGE_TOO_LARGE_MESSAGE =
+            "La imagen excede el tamaño máximo permitido";
+    private static final String MISSING_IMAGE_MESSAGE =
+            "Falta el archivo de imagen en la solicitud";
 
     /**
      * Maneja errores de validación de argumentos en DTOs (@Valid).
@@ -108,6 +116,54 @@ public class GlobalExceptionHandler {
             IllegalArgumentException ex, HttpServletRequest request) {
 
         return build(HttpStatus.BAD_REQUEST, INVALID_REQUEST_MESSAGE, request);
+    }
+
+    /**
+     * Maneja imagenes que exceden el limite configurado para multipart.
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUploadSize(
+            MaxUploadSizeExceededException ex, HttpServletRequest request) {
+
+        log.warn("Imagen demasiado grande en la ruta {}", request.getRequestURI());
+
+        return build(HttpStatus.PAYLOAD_TOO_LARGE, IMAGE_TOO_LARGE_MESSAGE, request);
+    }
+
+    /**
+     * Maneja solicitudes multipart sin la parte del archivo, incluidas las que
+     * ni siquiera llegan como multipart/form-data.
+     */
+    @ExceptionHandler({MissingServletRequestPartException.class,
+                       MissingServletRequestParameterException.class,
+                       MultipartException.class})
+    public ResponseEntity<ErrorResponse> handleMissingImagePart(
+            Exception ex, HttpServletRequest request) {
+
+        return build(HttpStatus.BAD_REQUEST, MISSING_IMAGE_MESSAGE, request);
+    }
+
+    /**
+     * Maneja archivos que no son imagenes validas o estan vacios.
+     */
+    @ExceptionHandler(InvalidImageException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidImage(
+            InvalidImageException ex, HttpServletRequest request) {
+
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    /**
+     * Maneja fallos al escribir la imagen en el almacenamiento del servidor.
+     */
+    @ExceptionHandler(ImageStorageException.class)
+    public ResponseEntity<ErrorResponse> handleImageStorage(
+            ImageStorageException ex, HttpServletRequest request) {
+
+        log.error("Fallo al almacenar una imagen en la ruta {}",
+                request.getRequestURI(), ex);
+
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage(), request);
     }
 
     /**
