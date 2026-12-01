@@ -31,3 +31,10 @@ application-local.yaml
 
 # Imagenes subidas en tiempo de ejecucion
 uploads/
+
+# Backup local (evitar versionar copias locales de respaldos)
+backup/
+
+# Archivos accidentales / temporales (identificados y eliminados en auditoría)
+query
+start
