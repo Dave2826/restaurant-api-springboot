@@ -26,7 +26,7 @@ spring:
       # El esquema se administra con migraciones controladas.
       # Hibernate solo valida que las entidades coincidan con la base de datos.
         ddl-auto: validate
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         format_sql: true
@@ -61,3 +61,7 @@ firebase:
 app:
   uploads:
     dir: ${APP_UPLOADS_DIR:uploads/platillos}
+  # Aprovisionamiento inicial. El usuario admin solo se crea si
+  # APP_ADMIN_PASSWORD esta definida; no existe contrasena por defecto.
+  seed:
+    admin-password: ${APP_ADMIN_PASSWORD:}

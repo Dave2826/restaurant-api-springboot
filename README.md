@@ -76,6 +76,20 @@ Las validaciones permiten comprobar tanto el funcionamiento de las operaciones p
 
 ---
 
+## Aprovisionamiento inicial
+
+Al iniciar la aplicación se siembra únicamente el catálogo base (15 platillos) y las 10 mesas cuando esas tablas están vacías. No se insertan datos de demostración ni pedidos de ejemplo.
+
+El usuario administrador **no tiene contraseña por defecto**. Para aprovisionarlo:
+
+1. Defina la variable de entorno `APP_ADMIN_PASSWORD` con una contraseña segura antes del primer arranque. El inicializador crea el usuario `admin` con la contraseña codificada (BCrypt) y rol `ADMIN`.
+2. Si la aplicación arrancó sin la variable, defínala y reinicie: el inicializador comprueba la existencia de `admin` por nombre y lo crea aunque ya existan otros usuarios.
+3. Si `APP_ADMIN_PASSWORD` no está definida o está vacía, el administrador no se crea y se registra una advertencia en el log.
+
+Para rotar la contraseña del administrador existente, actualice su hash BCrypt por un canal operativo autorizado; la aplicación nunca almacena ni registra contraseñas en claro.
+
+---
+
 ## Tecnologías utilizadas
 
 - Java
