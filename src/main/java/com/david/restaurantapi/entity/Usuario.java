@@ -1,5 +1,6 @@
 package com.david.restaurantapi.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -72,6 +73,7 @@ public class Usuario {
         this.username = username;
     }
 
+    @JsonIgnore
     public String getPassword() {
         return password;
     }
