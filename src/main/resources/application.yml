@@ -3,6 +3,13 @@ spring:
   application:
     name: restaurant-api
 
+  # Limites de multipart. Las fotos de camara pueden superar 1 MB (limite por
+  # defecto de Spring Boot), por lo que se amplia a 10 MB por archivo.
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+
 # Configuracion de PostgreSQL
 # Las credenciales se resuelven desde variables de entorno.
 # DB_USERNAME y DB_PASSWORD son obligatorias: si faltan o estan vacias,
@@ -45,3 +52,12 @@ firebase:
   project-id: ${FIREBASE_PROJECT_ID:flutter-spring-test-73f45}
   allowed-domain: ${FIREBASE_ALLOWED_DOMAIN:tecdesoftware.edu.mx}
   require-verified-email: ${FIREBASE_REQUIRE_VERIFIED_EMAIL:true}
+
+# Almacenamiento de imagenes de platillos.
+# Se resuelve a una ruta absoluta al arrancar y se comparte entre la escritura
+# (PlatilloController) y la lectura HTTP (StaticResourceConfig).
+# APP_UPLOADS_DIR permite fijar una ruta absoluta persistente fuera del
+# directorio de trabajo, por ejemplo: C:/ada/uploads/platillos
+app:
+  uploads:
+    dir: ${APP_UPLOADS_DIR:uploads/platillos}

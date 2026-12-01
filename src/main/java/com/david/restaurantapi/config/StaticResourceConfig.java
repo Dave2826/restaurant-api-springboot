@@ -1,7 +1,6 @@
 package com.david.restaurantapi.config;
 
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import com.david.restaurantapi.storage.PlatilloImageStorage;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -9,21 +8,33 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 /**
  * Publica por HTTP las imagenes de platillos almacenadas en disco.
  *
- * Las imagenes se guardan en {@code uploads/platillos} (ver
- * {@code PlatilloController#uploadImage}) y la entidad persiste la URL relativa
- * {@code /images/platillos/<archivo>}. Este handler es el que hace que esa URL
- * sea accesible desde el cliente.
+ * Las imagenes se guardan con {@link PlatilloImageStorage} y la entidad persiste
+ * la URL relativa {@code /images/platillos/<archivo>}. El handler usa
+ * exactamente el mismo directorio absoluto que el almacenamiento, por lo que no
+ * importa desde que directorio de trabajo se inicie la aplicacion.
  */
 @Configuration
 public class StaticResourceConfig implements WebMvcConfigurer {
 
     private static final String IMAGE_URL_PATTERN = "/images/platillos/**";
-    private static final String IMAGE_UPLOAD_DIR = "uploads/platillos";
+
+    private final PlatilloImageStorage imageStorage;
+
+    public StaticResourceConfig(PlatilloImageStorage imageStorage) {
+        this.imageStorage = imageStorage;
+    }
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        Path uploadDir = Paths.get(IMAGE_UPLOAD_DIR).toAbsolutePath().normalize();
+        // Spring exige que la ubicacion termine en '/' para resolver los
+        // recursos como hijos del directorio.
+        String location = imageStorage.getDirectory().toUri().toString();
+        if (!location.endsWith("/")) {
+            location = location + "/";
+        }
+
         registry.addResourceHandler(IMAGE_URL_PATTERN)
-                .addResourceLocations(uploadDir.toUri().toString());
+                .addResourceLocations(location)
+                .setCachePeriod(3600);
     }
 }

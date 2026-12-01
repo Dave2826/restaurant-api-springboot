@@ -3,6 +3,7 @@ package com.david.restaurantapi.controller;
 import com.david.restaurantapi.entity.Platillo;
 import com.david.restaurantapi.exception.ResourceNotFoundException;
 import com.david.restaurantapi.service.PlatilloService;
+import com.david.restaurantapi.storage.PlatilloImageStorage;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -12,10 +13,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -43,9 +40,12 @@ import org.springframework.web.multipart.MultipartFile;
 public class PlatilloController {
 
     private final PlatilloService platilloService;
+    private final PlatilloImageStorage imageStorage;
 
-    public PlatilloController(PlatilloService platilloService) {
+    public PlatilloController(PlatilloService platilloService,
+                              PlatilloImageStorage imageStorage) {
         this.platilloService = platilloService;
+        this.imageStorage = imageStorage;
     }
 
     /**
@@ -154,32 +154,22 @@ public class PlatilloController {
     @PostMapping("/{id}/imagen")
     public ResponseEntity<Platillo> uploadImage(@Parameter(example = "3") @PathVariable Integer id,
                                                 @RequestParam("file") MultipartFile file) {
+        Platillo platillo = platilloService.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
+
+        // El almacenamiento valida el archivo y genera un nombre seguro.
+        String filename = imageStorage.store(file);
+        String imageUrl = imageStorage.publicUrl(filename);
+        platillo.setImageUrl(imageUrl);
+
         try {
-            Platillo platillo = platilloService.findById(id)
-                    .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
-
-            if (file.isEmpty()) {
-                return ResponseEntity.badRequest().build();
-            }
-
-            // Guardar archivo en el sistema de archivos local
-            String uploadDir = "uploads/platillos";
-            Path uploadPath = Paths.get(uploadDir);
-            if (!Files.exists(uploadPath)) {
-                Files.createDirectories(uploadPath);
-            }
-            String filename = System.currentTimeMillis() + "_" + file.getOriginalFilename();
-            Path filePath = uploadPath.resolve(filename);
-            Files.write(filePath, file.getBytes());
-
-            // Construir URL pública de la imagen
-            String imageUrl = "/images/platillos/" + filename;
-            platillo.setImageUrl(imageUrl);
-
             Platillo updated = platilloService.save(platillo);
             return ResponseEntity.ok(updated);
-        } catch (IOException e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        } catch (RuntimeException e) {
+            // La base de datos no confirmo la asociacion: no dejar un archivo
+            // huerfano y conservar la imagen anterior del platillo.
+            imageStorage.deleteQuietly(imageUrl);
+            throw e;
         }
     }
 
@@ -196,16 +186,14 @@ public class PlatilloController {
     })
     @DeleteMapping("/{id}/imagen")
     public ResponseEntity<Void> deleteImage(@Parameter(example = "3") @PathVariable Integer id) {
-        try {
-            Platillo platillo = platilloService.findById(id)
-                    .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
+        Platillo platillo = platilloService.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
 
-            platillo.setImageUrl(null);
-            platilloService.save(platillo);
-            return ResponseEntity.noContent().build();
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-        }
+        // Solo se limpia la referencia. El archivo fisico se conserva para no
+        // perder imagenes historicas de forma accidental.
+        platillo.setImageUrl(null);
+        platilloService.save(platillo);
+        return ResponseEntity.noContent().build();
     }
 
     /**
