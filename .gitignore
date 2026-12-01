@@ -28,3 +28,6 @@ application-local.yml
 application-local.yaml
 .env
 *.env
+
+# Imagenes subidas en tiempo de ejecucion
+uploads/
