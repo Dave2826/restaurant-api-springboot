@@ -136,13 +136,14 @@ public class PlatilloImageStorage {
     }
 
     /**
-     * Elimina un archivo solo si pertenece al directorio de imagenes. Se usa
-     * para limpiar el archivo recien escrito cuando la base de datos no pudo
-     * confirmar la actualizacion del platillo.
+     * Elimina un archivo solo si pertenece al directorio de imagenes.
+     *
+     * @param publicUrl URL publica de la imagen
+     * @return {@code true} si el archivo existia y se elimino
      */
-    public void deleteQuietly(String publicUrl) {
+    public boolean deleteByPublicUrl(String publicUrl) {
         if (publicUrl == null || !publicUrl.startsWith(PUBLIC_URL_PREFIX)) {
-            return;
+            return false;
         }
 
         String filename = publicUrl.substring(PUBLIC_URL_PREFIX.length());
@@ -150,14 +151,24 @@ public class PlatilloImageStorage {
                 || filename.contains("/")
                 || filename.contains("\\")
                 || filename.contains("..")) {
-            return;
+            return false;
         }
 
         try {
-            Files.deleteIfExists(directory.resolve(filename));
+            return Files.deleteIfExists(directory.resolve(filename));
         } catch (IOException e) {
-            log.warn("No se pudo eliminar la imagen huerfana {}", publicUrl, e);
+            log.warn("No se pudo eliminar la imagen {}", publicUrl, e);
+            return false;
         }
+    }
+
+    /**
+     * Elimina un archivo sin propagar errores. Se usa para limpiar el archivo
+     * recien escrito cuando la base de datos no pudo confirmar la actualizacion
+     * del platillo.
+     */
+    public void deleteQuietly(String publicUrl) {
+        deleteByPublicUrl(publicUrl);
     }
 
     /**

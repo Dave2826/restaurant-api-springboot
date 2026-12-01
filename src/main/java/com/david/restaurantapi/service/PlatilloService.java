@@ -51,6 +51,16 @@ public class PlatilloService {
     }
 
     /**
+     * Cuenta cuantos platillos referencian una URL de imagen.
+     *
+     * @param imageUrl URL publica de la imagen
+     * @return numero de platillos que la usan
+     */
+    public long countByImageUrl(String imageUrl) {
+        return platilloRepository.countByImageUrl(imageUrl);
+    }
+
+    /**
      * Guarda un nuevo platillo en el sistema.
      *
      * @param platillo el platillo a guardar

@@ -14,4 +14,12 @@ import org.springframework.data.repository.CrudRepository;
 public interface PlatilloRepository extends CrudRepository<Platillo, Integer> {
 
     List<Platillo> findByCategoria(String categoria);
+
+    /**
+     * Cuenta cuantos platillos referencian una URL de imagen concreta.
+     *
+     * @param imageUrl URL publica de la imagen
+     * @return numero de platillos que la usan
+     */
+    long countByImageUrl(String imageUrl);
 }

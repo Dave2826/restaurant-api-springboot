@@ -129,9 +129,17 @@ public class PlatilloController {
     })
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteById(@Parameter(example = "7") @PathVariable Integer id) {
-        platilloService.findById(id)
+        Platillo platillo = platilloService.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
+        String imageUrl = platillo.getImageUrl();
+
         platilloService.deleteById(id);
+
+        // Solo se elimina el archivo si ningun otro platillo lo referencia.
+        if (imageUrl != null && platilloService.countByImageUrl(imageUrl) == 0) {
+            imageStorage.deleteByPublicUrl(imageUrl);
+        }
+
         return ResponseEntity.noContent().build();
     }
 
@@ -157,6 +165,8 @@ public class PlatilloController {
         Platillo platillo = platilloService.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
 
+        String previousImageUrl = platillo.getImageUrl();
+
         // El almacenamiento valida el archivo y genera un nombre seguro.
         String filename = imageStorage.store(file);
         String imageUrl = imageStorage.publicUrl(filename);
@@ -164,6 +174,15 @@ public class PlatilloController {
 
         try {
             Platillo updated = platilloService.save(platillo);
+
+            // La imagen anterior deja de estar en uso: se elimina el archivo si
+            // ningun otro platillo la referencia.
+            if (previousImageUrl != null
+                    && !previousImageUrl.equals(imageUrl)
+                    && platilloService.countByImageUrl(previousImageUrl) == 0) {
+                imageStorage.deleteByPublicUrl(previousImageUrl);
+            }
+
             return ResponseEntity.ok(updated);
         } catch (RuntimeException e) {
             // La base de datos no confirmo la asociacion: no dejar un archivo
@@ -189,10 +208,15 @@ public class PlatilloController {
         Platillo platillo = platilloService.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
 
-        // Solo se limpia la referencia. El archivo fisico se conserva para no
-        // perder imagenes historicas de forma accidental.
+        String previousImageUrl = platillo.getImageUrl();
         platillo.setImageUrl(null);
         platilloService.save(platillo);
+
+        // Solo se elimina el archivo si ningun otro platillo lo referencia.
+        if (previousImageUrl != null && platilloService.countByImageUrl(previousImageUrl) == 0) {
+            imageStorage.deleteByPublicUrl(previousImageUrl);
+        }
+
         return ResponseEntity.noContent().build();
     }
 
@@ -213,24 +237,20 @@ public class PlatilloController {
     @PutMapping("/{id}")
     public ResponseEntity<Platillo> updatePlatillo(@Parameter(example = "3") @PathVariable Integer id,
                                                    @RequestBody Platillo platilloDetails) {
-        try {
-            Platillo platillo = platilloService.findById(id)
-                    .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
+        Platillo platillo = platilloService.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
 
-            platillo.setNombre(platilloDetails.getNombre());
-            platillo.setDescripcion(platilloDetails.getDescripcion());
-            platillo.setPrecio(platilloDetails.getPrecio());
-            platillo.setCategoria(platilloDetails.getCategoria());
-            platillo.setDisponible(platilloDetails.getDisponible());
-            // Solo actualizar imageUrl si viene distinto de null
-            if (platilloDetails.getImageUrl() != null) {
-                platillo.setImageUrl(platilloDetails.getImageUrl());
-            }
-
-            Platillo updated = platilloService.save(platillo);
-            return ResponseEntity.ok(updated);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().build();
+        platillo.setNombre(platilloDetails.getNombre());
+        platillo.setDescripcion(platilloDetails.getDescripcion());
+        platillo.setPrecio(platilloDetails.getPrecio());
+        platillo.setCategoria(platilloDetails.getCategoria());
+        platillo.setDisponible(platilloDetails.getDisponible());
+        // Solo actualizar imageUrl si viene distinto de null
+        if (platilloDetails.getImageUrl() != null) {
+            platillo.setImageUrl(platilloDetails.getImageUrl());
         }
+
+        Platillo updated = platilloService.save(platillo);
+        return ResponseEntity.ok(updated);
     }
 }
