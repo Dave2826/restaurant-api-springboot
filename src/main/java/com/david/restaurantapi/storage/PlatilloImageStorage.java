@@ -1,5 +1,6 @@
 package com.david.restaurantapi.storage;
 
+import com.david.restaurantapi.config.DishImageStorage;
 import com.david.restaurantapi.exception.ImageStorageException;
 import com.david.restaurantapi.exception.InvalidImageException;
 import java.io.IOException;
@@ -34,7 +35,7 @@ import org.springframework.web.multipart.MultipartFile;
  * y rechaza archivos que solo dicen ser imagenes.</p>
  */
 @Component
-public class PlatilloImageStorage {
+public class PlatilloImageStorage implements DishImageStorage {
 
     private static final Logger log = LoggerFactory.getLogger(PlatilloImageStorage.class);
 

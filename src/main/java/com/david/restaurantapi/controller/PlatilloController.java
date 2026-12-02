@@ -3,7 +3,7 @@ package com.david.restaurantapi.controller;
 import com.david.restaurantapi.entity.Platillo;
 import com.david.restaurantapi.exception.ResourceNotFoundException;
 import com.david.restaurantapi.service.PlatilloService;
-import com.david.restaurantapi.storage.PlatilloImageStorage;
+import com.david.restaurantapi.config.DishImageStorage;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -27,12 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/**
- * Controlador encargado de administrar
- * las operaciones relacionadas con los platillos.
- *
- * @author David Morales Guerrero
- */
+/** Controlador encargado de administrar las operaciones relacionadas con los platillos. */
 @RestController
 @RequestMapping("/api/platillos")
 @SecurityRequirement(name = "bearerAuth")
@@ -40,19 +35,14 @@ import org.springframework.web.multipart.MultipartFile;
 public class PlatilloController {
 
     private final PlatilloService platilloService;
-    private final PlatilloImageStorage imageStorage;
+    private final DishImageStorage imageStorage;
 
-    public PlatilloController(PlatilloService platilloService,
-                              PlatilloImageStorage imageStorage) {
+    public PlatilloController(PlatilloService platilloService, DishImageStorage imageStorage) {
         this.platilloService = platilloService;
         this.imageStorage = imageStorage;
     }
 
-    /**
-     * Obtiene todos los platillos del sistema.
-     *
-     * @return lista de todos los platillos
-     */
+    /** Obtiene todos los platillos del sistema. */
     @Operation(summary = "Obtener todos los platillos", description = "Devuelve la lista completa de platillos disponibles en el menu del restaurante, incluyendo nombre, descripcion, precio y categoria.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Lista de platillos obtenida correctamente",
@@ -64,13 +54,8 @@ public class PlatilloController {
         return ResponseEntity.ok(platilloService.findAll());
     }
 
-    /**
-     * Busca un platillo por su identificador.
-     *
-     * @param id identificador del platillo
-     * @return el platillo encontrado o 404 si no existe
-     */
-    @Operation(summary = "Buscar platillo por ID", description = "Devuelve un platillo especifico utilizando su identificador unico interno.")
+    /** Busca un platillo por su identificador. */
+    @Operation(summary = "Buscar platillo por ID", description = "Devuelve un platillo especificado utilizando su identificador unico interno.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Platillo encontrado"),
         @ApiResponse(responseCode = "404", description = "Platillo no encontrado")
@@ -82,12 +67,7 @@ public class PlatilloController {
         return ResponseEntity.ok(platillo);
     }
 
-    /**
-     * Busca platillos por su categoria.
-     *
-     * @param categoria categoria de los platillos a buscar
-     * @return lista de platillos de la categoria indicada
-     */
+    /** Busca platillos por su categoria. */
     @Operation(summary = "Buscar platillos por categoria", description = "Devuelve todos los platillos que pertenecen a una categoria especifica, por ejemplo: 'Hamburguesas', 'Pizzas', 'Tacos', 'Ensaladas' o 'Bebidas'.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Lista de platillos obtenida correctamente")
@@ -98,12 +78,7 @@ public class PlatilloController {
         return ResponseEntity.ok(platillos);
     }
 
-    /**
-     * Guarda un nuevo platillo en el sistema.
-     *
-     * @param platillo el platillo a guardar
-     * @return el platillo guardado
-     */
+    /** Guarda un nuevo platillo en el sistema. */
     @Operation(summary = "Guardar nuevo platillo", description = "Registra un nuevo platillo en el menu del restaurante. El identificador (id) se genera automaticamente por la base de datos, por lo que no debe enviarse en la solicitud.")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Platillo creado correctamente"),
@@ -116,12 +91,7 @@ public class PlatilloController {
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
-    /**
-     * Elimina un platillo por su identificador.
-     *
-     * @param id identificador del platillo a eliminar
-     * @return 204 si se elimino correctamente, 404 si no existe
-     */
+    /** Elimina un platillo por su identificador. */
     @Operation(summary = "Eliminar platillo por ID", description = "Elimina un platillo del menu del restaurante utilizando su identificador unico. No se puede eliminar si esta incluido en algun pedido.")
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "Platillo eliminado correctamente"),
@@ -143,13 +113,7 @@ public class PlatilloController {
         return ResponseEntity.noContent().build();
     }
 
-    /**
-     * Sube una imagen para un platillo existente.
-     *
-     * @param id identificador del platillo
-     * @param file archivo de imagen multipart
-     * @return platillo actualizado con la nueva imageUrl
-     */
+    /** Sube una imagen para un platillo existente. */
     @Operation(summary = "Subir imagen de un platillo", description = "Sube una imagen y la asocia al platillo especificado. La imagen se guarda en el servidor y se retorna la URL.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Imagen subida correctamente",
@@ -192,12 +156,7 @@ public class PlatilloController {
         }
     }
 
-    /**
-     * Elimina la imagen de un platillo.
-     *
-     * @param id identificador del platillo
-     * @return respuesta vacía 204 si éxito, 404 si no existe
-     */
+    /** Elimina la imagen de un platillo. */
     @Operation(summary = "Eliminar imagen de un platillo", description = "Elimina la imagen asociada al platillo y limpia la URL.")
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "Imagen eliminada correctamente"),
@@ -220,13 +179,7 @@ public class PlatilloController {
         return ResponseEntity.noContent().build();
     }
 
-    /**
-     * Actualiza un platillo existente.
-     *
-     * @param id identificador del platillo
-     * @param platillo datos actualizados del platillo
-     * @return platillo actualizado
-     */
+    /** Actualiza un platillo existente. */
     @Operation(summary = "Actualizar platillo", description = "Actualiza los datos de un platillo existente incluyendo posible cambio de imagen.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Platillo actualizado correctamente"),
@@ -236,7 +189,7 @@ public class PlatilloController {
     })
     @PutMapping("/{id}")
     public ResponseEntity<Platillo> updatePlatillo(@Parameter(example = "3") @PathVariable Integer id,
-                                                   @RequestBody Platillo platilloDetails) {
+                                                    @RequestBody Platillo platilloDetails) {
         Platillo platillo = platilloService.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Platillo no encontrado"));
 
@@ -258,7 +211,7 @@ public class PlatilloController {
         // este referenciada. Las URLs predeterminadas y externas se ignoran.
         if (previousImageUrl != null
                 && !previousImageUrl.equals(updated.getImageUrl())
-                && PlatilloImageStorage.isPersonalImageUrl(previousImageUrl)
+                && com.david.restaurantapi.storage.PlatilloImageStorage.isPersonalImageUrl(previousImageUrl)
                 && platilloService.countByImageUrl(previousImageUrl) == 0) {
             imageStorage.deleteByPublicUrl(previousImageUrl);
         }
