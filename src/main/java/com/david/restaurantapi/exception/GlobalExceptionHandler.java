@@ -245,6 +245,10 @@ public class GlobalExceptionHandler {
             case DOMAIN_NOT_ALLOWED, EMAIL_NOT_VERIFIED -> HttpStatus.FORBIDDEN;
         };
 
+        // Diagnostico seguro: motivo y ruta, nunca el token ni el correo.
+        log.warn("ID Token de Firebase rechazado: motivo={} ruta={}",
+                ex.getReason(), request.getRequestURI());
+
         return build(status, ex.getMessage(), request);
     }
 
@@ -254,6 +258,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(FirebaseUnavailableException.class)
     public ResponseEntity<ErrorResponse> handleFirebaseUnavailable(
             FirebaseUnavailableException ex, HttpServletRequest request) {
+
+        log.warn("Autenticacion con Firebase no disponible en la ruta {}",
+                request.getRequestURI());
 
         return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request);
     }

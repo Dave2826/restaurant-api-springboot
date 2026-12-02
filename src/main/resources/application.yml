@@ -50,7 +50,8 @@ jwt:
 firebase:
   enabled: ${FIREBASE_ENABLED:false}
   project-id: ${FIREBASE_PROJECT_ID:flutter-spring-test-73f45}
-  allowed-domain: ${FIREBASE_ALLOWED_DOMAIN:tecdesoftware.edu.mx}
+  # Lista explicita de dominios permitidos, separados por comas.
+  allowed-domain: "${FIREBASE_ALLOWED_DOMAIN:tecdesoftware.edu.mx,gmail.com}"
   require-verified-email: ${FIREBASE_REQUIRE_VERIFIED_EMAIL:true}
 
 # Almacenamiento de imagenes personales de platillos (camara/galeria).
@@ -62,6 +63,11 @@ firebase:
 #   /var/lib/ada/uploads/platillos     (Linux con volumen montado)
 # El valor relativo por defecto es solo para desarrollo local.
 app:
+  image-storage:
+    provider: ${APP_IMAGE_STORAGE:local}
+    supabase-url: ${SUPABASE_URL:}
+    supabase-service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
+    supabase-storage-bucket: ${SUPABASE_STORAGE_BUCKET:productos}
   uploads:
     dir: ${ADA_UPLOAD_DIR:${APP_UPLOADS_DIR:uploads/platillos}}
   # Aprovisionamiento inicial. El usuario admin solo se crea si

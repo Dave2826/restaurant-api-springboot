@@ -229,6 +229,28 @@ class FirebaseAuthServiceTest {
     }
 
     @Test
+    @DisplayName("correo Gmail verificado crea un usuario local con rol USER")
+    void createsGmailUserWithUserRole() {
+        String gmail = "ana@gmail.com";
+        givenVerifiedIdentity("uid-gmail", gmail);
+        when(usuarioRepository.findByFirebaseUid("uid-gmail")).thenReturn(Optional.empty());
+        when(usuarioRepository.findByUsername(gmail)).thenReturn(Optional.empty());
+        when(passwordEncoder.encode(anyString())).thenReturn("hash-aleatorio");
+        when(usuarioRepository.save(any(Usuario.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(jwtUtil.generateToken("uid-gmail")).thenReturn("jwt-ada");
+
+        assertThat(service.loginWithFirebase("id-token")).isEqualTo("jwt-ada");
+
+        ArgumentCaptor<Usuario> captor = ArgumentCaptor.forClass(Usuario.class);
+        verify(usuarioRepository).save(captor.capture());
+        Usuario guardado = captor.getValue();
+        assertThat(guardado.getUsername()).isEqualTo("uid-gmail");
+        assertThat(guardado.getFirebaseUid()).isEqualTo("uid-gmail");
+        assertThat(guardado.getRole()).isEqualTo("USER");
+    }
+
+    @Test
     @DisplayName("UID largo genera username determinista dentro de varchar(50)")
     void longUidProducesBoundedUsername() {
         String longUid = "u".repeat(120);

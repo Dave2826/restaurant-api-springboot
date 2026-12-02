@@ -33,6 +33,8 @@ import org.junit.jupiter.api.Test;
 class FirebaseTokenVerifierTest {
 
     private static final String DOMAIN = "tecdesoftware.edu.mx";
+    private static final String GMAIL = "gmail.com";
+    private static final String ALLOWED_DOMAINS = DOMAIN + "," + GMAIL;
     private static final String TOKEN = "id-token-de-prueba";
 
     private FirebaseAuth firebaseAuth;
@@ -41,7 +43,7 @@ class FirebaseTokenVerifierTest {
     @BeforeEach
     void setUp() {
         firebaseAuth = mock(FirebaseAuth.class);
-        verifier = new FirebaseTokenVerifier(firebaseAuth, DOMAIN, true);
+        verifier = new FirebaseTokenVerifier(firebaseAuth, ALLOWED_DOMAINS, true);
     }
 
     private FirebaseToken token(String uid, String email, boolean emailVerified) {
@@ -96,14 +98,119 @@ class FirebaseTokenVerifierTest {
     }
 
     @Test
-    @DisplayName("rechaza un correo de otro dominio")
+    @DisplayName("rechaza un correo de un dominio no permitido")
     void rejectsForeignDomain() throws Exception {
-        FirebaseToken firebaseToken = token("uid-1", "alguien@gmail.com", true);
+        FirebaseToken firebaseToken = token("uid-1", "alguien@outlook.com", true);
         when(firebaseAuth.verifyIdToken(TOKEN, true)).thenReturn(firebaseToken);
 
         TokenRejectedException exception = rejection(TOKEN);
 
         assertThat(exception.getReason()).isEqualTo(Reason.DOMAIN_NOT_ALLOWED);
+        assertThat(exception.getMessage())
+                .contains("@tecdesoftware.edu.mx", "@gmail.com");
+    }
+
+    @Test
+    @DisplayName("acepta una cuenta Gmail con correo verificado")
+    void acceptsGmailVerifiedUser() throws Exception {
+        FirebaseToken firebaseToken = token("uid-gmail", "ana@gmail.com", true);
+        when(firebaseAuth.verifyIdToken(TOKEN, true)).thenReturn(firebaseToken);
+
+        FirebaseIdentity identity = verifier.verify(TOKEN);
+
+        assertThat(identity.uid()).isEqualTo("uid-gmail");
+        assertThat(identity.email()).isEqualTo("ana@gmail.com");
+        assertThat(identity.emailVerified()).isTrue();
+    }
+
+    @Test
+    @DisplayName("rechaza una cuenta Gmail sin verificar")
+    void rejectsUnverifiedGmail() throws Exception {
+        FirebaseToken firebaseToken = token("uid-gmail", "ana@gmail.com", false);
+        when(firebaseAuth.verifyIdToken(TOKEN, true)).thenReturn(firebaseToken);
+
+        TokenRejectedException exception = rejection(TOKEN);
+
+        assertThat(exception.getReason()).isEqualTo(Reason.EMAIL_NOT_VERIFIED);
+    }
+
+    @Test
+    @DisplayName("rechaza Hotmail y Outlook aunque esten verificados")
+    void rejectsOtherProviders() throws Exception {
+        for (String email : new String[] {"ana@hotmail.com", "ana@outlook.com"}) {
+            FirebaseToken firebaseToken = token("uid-1", email, true);
+            when(firebaseAuth.verifyIdToken(TOKEN, true)).thenReturn(firebaseToken);
+
+            TokenRejectedException exception = rejection(TOKEN);
+
+            assertThat(exception.getReason()).isEqualTo(Reason.DOMAIN_NOT_ALLOWED);
+        }
+    }
+
+    @Test
+    @DisplayName("rechaza dominios parecidos y subdominios")
+    void rejectsLookalikeDomains() throws Exception {
+        String[] emails = {
+            "ana@notgmail.com",
+            "ana@gmail.com.evil.com",
+            "ana@mail.gmail.com",
+            "ana@sub.tecdesoftware.edu.mx"
+        };
+
+        for (String email : emails) {
+            FirebaseToken firebaseToken = token("uid-1", email, true);
+            when(firebaseAuth.verifyIdToken(TOKEN, true)).thenReturn(firebaseToken);
+
+            TokenRejectedException exception = rejection(TOKEN);
+
+            assertThat(exception.getReason())
+                    .as("dominio %s", email)
+                    .isEqualTo(Reason.DOMAIN_NOT_ALLOWED);
+        }
+    }
+
+    @Test
+    @DisplayName("normaliza mayusculas y espacios de la lista de dominios")
+    void acceptsNormalizedDomainList() throws Exception {
+        FirebaseTokenVerifier normalized = new FirebaseTokenVerifier(
+                firebaseAuth, " @TecDeSoftware.edu.MX , @GMAIL.com ", true);
+        FirebaseToken firebaseToken = token("uid-gmail", "Ana@Gmail.COM", true);
+        when(firebaseAuth.verifyIdToken(TOKEN, true)).thenReturn(firebaseToken);
+
+        FirebaseIdentity identity = normalized.verify(TOKEN);
+
+        assertThat(identity.email()).isEqualTo("ana@gmail.com");
+    }
+
+    @Test
+    @DisplayName("rechaza correos sin @ o con mas de una @")
+    void rejectsMalformedEmails() throws Exception {
+        String[] emails = {"ana", "ana@@gmail.com", "ana@dependiente@gmail.com"};
+
+        for (String email : emails) {
+            FirebaseToken firebaseToken = token("uid-1", email, true);
+            when(firebaseAuth.verifyIdToken(TOKEN, true)).thenReturn(firebaseToken);
+
+            TokenRejectedException exception = rejection(TOKEN);
+
+            assertThat(exception.getReason()).isEqualTo(Reason.DOMAIN_NOT_ALLOWED);
+        }
+    }
+
+    @Test
+    @DisplayName("una lista de dominios vacia rechaza todo (fail-closed)")
+    void rejectsAllWhenAllowlistIsEmpty() throws Exception {
+        FirebaseTokenVerifier closed = new FirebaseTokenVerifier(firebaseAuth, " , ", true);
+        FirebaseToken firebaseToken =
+                token("uid-1", "david.morales@tecdesoftware.edu.mx", true);
+        when(firebaseAuth.verifyIdToken(TOKEN, true)).thenReturn(firebaseToken);
+
+        TokenRejectedException exception = catchThrowableOfType(
+                () -> closed.verify(TOKEN), TokenRejectedException.class);
+
+        assertThat(exception.getReason()).isEqualTo(Reason.DOMAIN_NOT_ALLOWED);
+        assertThat(exception.getMessage())
+                .isEqualTo("El correo no pertenece a un dominio permitido");
     }
 
     @Test

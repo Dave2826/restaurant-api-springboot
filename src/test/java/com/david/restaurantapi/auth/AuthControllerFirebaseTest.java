@@ -79,4 +79,40 @@ class AuthControllerFirebaseTest {
                 .andExpect(jsonPath("$.message")
                         .value("El correo de la cuenta no está verificado"));
     }
+
+    @Test
+    @DisplayName("POST /auth/firebase responde 403 con los dominios permitidos")
+    void returnsForbiddenOnForeignDomain() throws Exception {
+        when(firebaseAuthService.loginWithFirebase("id-token"))
+                .thenThrow(new TokenRejectedException(
+                        Reason.DOMAIN_NOT_ALLOWED,
+                        "El correo no pertenece a un dominio permitido"
+                                + " (@tecdesoftware.edu.mx, @gmail.com)"));
+
+        mockMvc.perform(post("/auth/firebase")
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"id-token\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message")
+                        .value("El correo no pertenece a un dominio permitido"
+                                + " (@tecdesoftware.edu.mx, @gmail.com)"));
+    }
+
+    @Test
+    @DisplayName("POST /auth/firebase responde 401 ante un token inválido")
+    void returnsUnauthorizedOnInvalidToken() throws Exception {
+        when(firebaseAuthService.loginWithFirebase("id-token"))
+                .thenThrow(new TokenRejectedException(
+                        Reason.INVALID_TOKEN,
+                        "Token de Firebase invalido"));
+
+        mockMvc.perform(post("/auth/firebase")
+                        .accept(MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"id-token\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message")
+                        .value("Token de Firebase invalido"));
+    }
 }
