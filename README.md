@@ -1,4 +1,3 @@
-
 # Restaurant API
 
 ## Proyecto de gestión de restaurante
@@ -35,6 +34,9 @@ Desarrollar un sistema que permita gestionar las principales operaciones de un r
 - Inicio de sesión tradicional.
 - Integración con Firebase Authentication.
 - Validación de identidad y correo institucional.
+- Allowlist de dominios autorizados: `@tecdesoftware.edu.mx` y `@gmail.com`.
+- Variable `FIREBASE_ALLOWED_DOMAIN` y su valor por defecto: `tecdesoftware.edu.mx, gmail.com`.
+  No está definida en el entorno de desarrollo; el valor aplica desde `application.yml`.
 - Generación de credenciales de acceso para el sistema.
 - Protección de los recursos que requieren autenticación.
 - Control de acceso mediante roles.
@@ -65,6 +67,7 @@ Se cuenta con las siguientes evidencias de desarrollo y validación:
 |---|---|
 | Inicio de sesión tradicional | Implementado |
 | Integración de Firebase Authentication | Implementada y validada en el cliente |
+| Allowlist de dominios Firebase | `tecdesoftware.edu.mx, gmail.com` implementada y verificada E2E |
 | Protección de recursos | Implementada |
 | Gestión de platillos | Implementada |
 | Gestión de pedidos y detalles | Implementada |
